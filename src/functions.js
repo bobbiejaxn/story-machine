@@ -150,11 +150,13 @@ export const illustrate = inngest.createFunction(
         SYSTEM_ILLUSTRATOR,
         `${prem(event.data.order)} Story: ${event.data.pages
           .map((p) => p.text)
-          .join(" ")} Variant ${event.data.variant}: one cover-art sentence.`,
+          .join(" ")} Variant ${event.data.variant}: JSON {"prompt": "one vivid cover-art sentence, min 15 words"}.`,
         { json: true }
       );
       const parsed = JSON.parse(raw);
-      return { variant: event.data.variant, prompt: parsed.prompt || parsed.text || "" };
+      const prompt = parsed.prompt || parsed.text || "";
+      if (!prompt || prompt.length < 10) throw new NonRetriableError("empty cover prompt");
+      return { variant: event.data.variant, prompt };
     });
   }
 );
