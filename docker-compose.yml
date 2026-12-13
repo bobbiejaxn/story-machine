@@ -15,17 +15,17 @@ services:
       - traefik.enable=true
       - traefik.http.routers.storymachine.rule=Host(`bedtime.lillylegend.com`)
       - traefik.http.routers.storymachine.entrypoints=websecure
-      - traefik.http.routers.storymachine.tls.certresolver=le
+      - traefik.http.routers.storymachine.tls.certresolver=letsencrypt
       - traefik.http.services.storymachine.loadbalancer.server.port=3000
-    networks: [traefik]
+    networks: [proxy-network]
 
   inngest:
     image: inngest/inngest:latest
     restart: unless-stopped
     command: ["dev", "-u", "http://app:3000/api/inngest"]
     ports: ["127.0.0.1:8288:8288"]
-    networks: [traefik]
+    networks: [proxy-network]
 
 networks:
-  traefik:
+  proxy-network:
     external: true
