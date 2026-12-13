@@ -4,7 +4,8 @@ services:
     restart: unless-stopped
     environment:
       - PORT=3000
-      - INNGEST_DEV=http://inngest:8288
+      - INNGEST_DEV=1
+      - INNGEST_BASE_URL=http://inngest:8288
     env_file:
       - /opt/story-machine/secrets.env   # runtime-only; never baked into the image
     labels:
