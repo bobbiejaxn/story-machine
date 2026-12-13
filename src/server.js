@@ -5,6 +5,9 @@ import { storyMachine, storyPage, illustrate, failFast, shelfDigest } from "./fu
 import { orderStore, getOrder, STAGES } from "./store.js";
 import crypto from "node:crypto";
 
+// Event-bus failures must never take the web server down.
+const safeSend = async (evt) => { try { await inngest.send(evt); } catch (e) { console.error("event send failed:", e.message); } };
+
 const app = express();
 app.use(express.json());
 app.use(express.static("public"));
@@ -23,7 +26,7 @@ app.post("/api/order", (req, res) => {
   // [8] Debounce key makes rapid repeat orders collapse into one run.
   const debounceKey = `${sessionId}:${child}:${animal}`.toLowerCase();
   // [10] Priority rides on the event data; the function config picks it up.
-  inngest.send({
+  safeSend({
     name: "story/ordered",
     data: { orderId: id, child: orderStore[id].child, animal: orderStore[id].animal,
             tone, priority: !!priority, sessionId, debounceKey, childAge },
@@ -33,11 +36,11 @@ app.post("/api/order", (req, res) => {
 
 // Premise approval + cancel buttons hit these.
 app.post("/api/order/:id/approve", async (req, res) => {
-  await inngest.send({ name: "story/premise-approved", data: { orderId: req.params.id, approved: true } });
+  await safeSend({ name: "story/premise-approved", data: { orderId: req.params.id, approved: true } });
   res.json({ ok: true });
 });
 app.post("/api/order/:id/cancel", async (req, res) => {
-  await inngest.send({ name: "story/order-cancelled", data: { orderId: req.params.id } });
+  await safeSend({ name: "story/order-cancelled", data: { orderId: req.params.id } });
   res.json({ ok: true });
 });
 
