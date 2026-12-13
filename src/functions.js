@@ -55,8 +55,13 @@ export const storyMachine = inngest.createFunction(
       match: "data.orderId",
       timeout: "10m",
     });
-    const approved = approval ? approval.data.approved : true;
-    setStage(id, "writing", { approvedBy: approval ? "parent" : "auto-timeout" });
+    // If the parent clicked approve while the premise was still being written
+    // (event raced ahead of the listener), the stored flag catches it.
+    const lateApproval = await step.run("check-late-approval", async () => {
+      return !!orderStore[id]?.approvedAt;
+    });
+    const approved = !!(approval ? approval.data.approved : false) || lateApproval;
+    setStage(id, "writing", { approvedBy: approval || lateApproval ? "parent" : "auto-timeout" });
 
     // [3] Invoke — each page is written by its own function (isolated retries).
     const pagePrompts = [

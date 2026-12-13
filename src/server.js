@@ -36,6 +36,9 @@ app.post("/api/order", (req, res) => {
 
 // Premise approval + cancel buttons hit these.
 app.post("/api/order/:id/approve", async (req, res) => {
+  // Record locally too: the event may fire before the machine reaches its
+  // wait-for-approval step; the machine re-checks this flag on timeout.
+  if (orderStore[req.params.id]) orderStore[req.params.id].approvedAt = Date.now();
   await safeSend({ name: "story/premise-approved", data: { orderId: req.params.id, approved: true } });
   res.json({ ok: true });
 });
