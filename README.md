@@ -6,6 +6,8 @@ Built for the [Inngest 12 Days of [weird] Workflows](https://www.inngest.com/12-
 
 ## Try it
 
+**Live: https://bedtime.lillylegend.com** (deployed on our own infra behind Traefik)
+
 Open the deployed URL, type your child's name + a favorite animal, press **Make my story**, and watch the stage board: the machine writes a premise, waits for a grown-up's approval, writes three pages via isolated sub-functions, runs three illustrators in parallel and lets the best cover prompt win, submits the whole thing to an age-appropriateness judge, then lets the finished story rest on a 24-hour cooling shelf (cancel anytime) before it goes "ready".
 
 ## The twelve moving parts
