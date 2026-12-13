@@ -16,10 +16,10 @@ services:
     networks: [proxy-network]
 
   inngest:
-    image: inngest/inngest:latest
+    image: node:22-alpine
     restart: unless-stopped
-    entrypoint: ["inngest","dev"]
-    command: ["-u", "http://app:3000/api/inngest"]
+    working_dir: /inngest
+    command: ["npx","--yes","inngest-cli@latest","dev","-u","http://app:3000/api/inngest"]
     ports: ["127.0.0.1:8288:8288"]
     networks: [proxy-network]
 

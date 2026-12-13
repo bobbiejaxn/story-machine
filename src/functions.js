@@ -1,4 +1,4 @@
-import { NonRetriableError } from "inngest";
+import { NonRetriableError, eventTrigger } from "inngest";
 import { inngest, orderStore, setStage, judge } from "./store.js";
 import { llm } from "./llm.js";
 
@@ -18,7 +18,7 @@ const prem = (o) =>
 export const storyMachine = inngest.createFunction(
   {
     id: "story-machine",
-    triggers: [{ event: "story/ordered" }],
+    triggers: [eventTrigger("story/ordered")],
     // [6] Concurrency keys — one story per visitor session, no parallel runs.
     concurrency: { key: "event.data.sessionId", limit: 1 },
     // [7] Throttling — protect the LLM: max 6 story starts per minute, fleet-wide.
@@ -124,7 +124,7 @@ export const storyMachine = inngest.createFunction(
 // [3] The invoked page writer — a first-class function so its retries are
 // isolated from the main machine.
 export const storyPage = inngest.createFunction(
-  { id: "story-page", triggers: [{ event: "story/page-requested" }] },
+  { id: "story-page", triggers: [eventTrigger("story/page-requested")] },
   async ({ event, step }) => {
     return step.run("write", async () => {
       if (!event.data.approved) {
@@ -143,7 +143,7 @@ export const storyPage = inngest.createFunction(
 // [9] The invoked illustrator — writes a cover art prompt (text, not images,
 // so the demo stays $0 and rights-clean).
 export const illustrate = inngest.createFunction(
-  { id: "illustrate-cover", triggers: [{ event: "story/illustrate-requested" }] },
+  { id: "illustrate-cover", triggers: [eventTrigger("story/illustrate-requested")] },
   async ({ event, step }) => {
     return step.run("describe", async () => {
       const raw = await llm(
@@ -165,7 +165,7 @@ export const illustrate = inngest.createFunction(
 export const failFast = inngest.createFunction(
   {
     id: "story-fail-fast",
-    triggers: [{ event: "inngest/function.failed" }],
+    triggers: [eventTrigger("inngest/function.failed")],
     if: "event.data.function_id == 'story-machine'",
   },
   async ({ event, step }) => {
@@ -181,7 +181,7 @@ export const failFast = inngest.createFunction(
 export const shelfDigest = inngest.createFunction(
   {
     id: "story-shelf-digest",
-    triggers: [{ event: "story/ready" }],
+    triggers: [eventTrigger("story/ready")],
     batchEvents: { maxSize: 10, timeout: "30s" },
   },
   async ({ events, step }) => {
