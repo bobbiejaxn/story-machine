@@ -5,10 +5,6 @@ services:
     environment:
       - PORT=3000
       - INNGEST_DEV=1
-      - INNGEST_EVENT_KEY=dev-local-key
-      - LLM_BASE_URL=${LLM_BASE_URL}
-      - LLM_API_KEY=${LLM_API_KEY}
-      - LLM_MODEL=${LLM_MODEL}
     env_file:
       - /opt/story-machine/secrets.env   # runtime-only; never baked into the image
     labels:
@@ -22,7 +18,8 @@ services:
   inngest:
     image: inngest/inngest:latest
     restart: unless-stopped
-    command: ["dev", "-u", "http://app:3000/api/inngest"]
+    entrypoint: ["inngest","dev"]
+    command: ["-u", "http://app:3000/api/inngest"]
     ports: ["127.0.0.1:8288:8288"]
     networks: [proxy-network]
 
