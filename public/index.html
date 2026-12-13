@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1"/>
+<title>The Bedtime Story Machine</title>
+<style>
+  :root { --ink:#1d1a33; --paper:#fff8ec; --accent:#7c5cff; --good:#2ea36b; }
+  * { box-sizing:border-box; }
+  body { font-family:Georgia, 'Times New Roman', serif; background:var(--paper); color:var(--ink); margin:0; padding:40px 16px; }
+  .wrap { max-width:720px; margin:0 auto; }
+  h1 { font-size:2.2rem; margin:0 0 6px; }
+  .sub { opacity:.75; margin-bottom:28px; }
+  .card { background:#fff; border:2px solid var(--ink); border-radius:14px; padding:24px; box-shadow:6px 6px 0 rgba(29,26,51,.12); }
+  label { display:block; font-family:Helvetica,Arial,sans-serif; font-size:.8rem; letter-spacing:.08em; text-transform:uppercase; margin:14px 0 4px; }
+  input[type=text] { width:100%; padding:10px 12px; font-size:1rem; border:2px solid var(--ink); border-radius:8px; }
+  .row { display:flex; gap:12px; } .row > div { flex:1; }
+  button { margin-top:20px; width:100%; padding:14px; font-size:1.05rem; font-weight:700; background:var(--accent); color:#fff; border:0; border-radius:10px; cursor:pointer; }
+  button:disabled { opacity:.5; cursor:wait; }
+  .board { margin-top:22px; font-family:Helvetica,Arial,sans-serif; font-size:.92rem; }
+  .stage { padding:7px 12px; border-left:4px solid #ddd; margin:4px 0; background:#fafafa; border-radius:0 8px 8px 0; }
+  .stage.done { border-color:var(--good); color:var(--good); }
+  .stage.now { border-color:var(--accent); font-weight:700; background:#f3efff; }
+  .approve { display:none; margin-top:16px; padding:14px; background:#fffbe8; border:2px dashed var(--ink); border-radius:10px; }
+  .story { margin-top:20px; display:none; }
+  .story h2 { margin:.2em 0; }
+  .story p { line-height:1.55; }
+  .cover { font-style:italic; opacity:.8; font-size:.95rem; margin-top:10px; }
+  .verdict { margin-top:12px; font-family:Helvetica,sans-serif; font-size:.85rem; color:var(--good); }
+  .err { color:#b3261e; margin-top:14px; display:none; }
+  a.back { font-family:Helvetica,sans-serif; font-size:.85rem; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🌙 The Bedtime Story Machine</h1>
+  <div class="sub">One gloriously overengineered machine that writes a bedtime story for your child — watched live, step by step.</div>
+
+  <div class="card" id="form-card">
+    <label>Child's name</label>
+    <input type="text" id="child" placeholder="e.g. Emilia"/>
+    <div class="row">
+      <div><label>Favorite animal</label><input type="text" id="animal" placeholder="e.g. axolotl"/></div>
+      <div><label>Tone</label><input type="text" id="tone" placeholder="cozy (default)"/></div>
+    </div>
+    <label><input type="checkbox" id="priority"/> Priority lane — jump the queue</label>
+    <button id="go">Make my story</button>
+    <div class="err" id="err"></div>
+  </div>
+
+  <div class="card" id="run-card" style="display:none">
+    <a class="back" href="/" onclick="location.reload();return false">← new story</a>
+    <div class="board" id="board"></div>
+    <div class="approve" id="approve">
+      <strong>Moment.</strong> The premise needs a grown-up's nod:
+      <p id="premise-text" style="margin:8px 0"></p>
+      <button id="approve-btn" style="margin-top:8px;background:var(--good)">Approve the premise</button>
+    </div>
+    <div class="story" id="story"></div>
+    <div class="verdict" id="verdict"></div>
+    <button id="cancel" style="display:none;background:#fff;color:var(--ink);border:2px solid var(--ink)">Cancel this story (it is resting on the shelf)</button>
+  </div>
+</div>
+<script>
+const STAGES = ["ordered","premise","awaiting-approval","writing","illustrating","judging","cooling","ready"];
+const $ = id => document.getElementById(id);
+let orderId = null, poll = null;
+
+$("go").onclick = async () => {
+  const child = $("child").value.trim(), animal = $("animal").value.trim();
+  if (!child || !animal) { $("err").style.display="block"; $("err").textContent="A name and an animal, please."; return; }
+  $("err").style.display="none"; $("go").disabled=true;
+  const r = await fetch("/api/order", { method:"POST", headers:{"Content-Type":"application/json"},
+    body: JSON.stringify({ child, animal, tone: $("tone").value.trim(), priority: $("priority").checked, sessionId: localStorage.getItem("sid") }) });
+  const d = await r.json();
+  if (d.error) { $("err").style.display="block"; $("err").textContent=d.error; $("go").disabled=false; return; }
+  if (!localStorage.getItem("sid")) { /* server generated one */ }
+  orderId = d.orderId;
+  $("form-card").style.display="none"; $("run-card").style.display="block";
+  poll = setInterval(tick, 1500); tick();
+};
+
+$("approve-btn").onclick = async () => {
+  $("approve-btn").disabled=true; $("approve-btn").textContent="Approving…";
+  await fetch(`/api/order/${orderId}/approve`, { method:"POST" });
+};
+
+$("cancel").onclick = async () => {
+  await fetch(`/api/order/${orderId}/cancel`, { method:"POST" });
+  $("cancel").disabled = true;
+};
+
+function renderBoard(stage) {
+  const idx = STAGES.indexOf(stage);
+  $("board").innerHTML = STAGES.map((s, i) => {
+    const cls = i < idx ? "done" : (i === idx ? "now" : "");
+    const mark = i < idx ? "✓ " : (i === idx ? "▶ " : "· ");
+    return `<div class="stage ${cls}">${mark}${s}</div>`;
+  }).join("");
+}
+
+async function tick() {
+  if (!orderId) return;
+  const r = await fetch(`/api/order/${orderId}`);
+  const o = await r.json();
+  renderBoard(o.stage);
+  if (o.stage === "awaiting-approval" && o.premise) {
+    $("approve").style.display="block";
+    $("premise-text").textContent = `${o.title} — ${o.premise}`;
+  }
+  if (["writing","illustrating","judging"].includes(o.stage)) $("approve").style.display="none";
+  if (o.stage === "cooling" || o.stage === "ready") {
+    if (o.story) {
+      $("approve").style.display="none";
+      const s = o.story;
+      $("story").style.display="block";
+      $("story").innerHTML = `<h2>🌙 ${s.title}</h2>` + s.pages.map(p=>`<p><strong>${p.page}.</strong> ${p.text}</p>`).join("")
+        + `<div class="cover">Cover art brief: ${s.cover?.prompt || ""}</div>`;
+      $("verdict").textContent = `✓ Age-appropriateness judge: score ${s.verdict?.score ?? "—"}`;
+      $("cancel").style.display = o.stage === "cooling" ? "block" : "none";
+      if (o.stage === "ready") { clearInterval(poll); $("cancel").style.display="none"; }
+    }
+  }
+  if (o.stage === "cancelled") { clearInterval(poll); $("board").innerHTML = '<div class="stage">Cancelled — the story went back to sleep.</div>'; }
+  if (o.stage === "failed") { clearInterval(poll); $("board").innerHTML = `<div class="stage">Failed honestly: ${o.error || "unknown"}</div>`; }
+}
+</script>
+</body>
+</html>

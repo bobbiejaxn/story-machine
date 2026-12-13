@@ -1,0 +1,31 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    environment:
+      - PORT=3000
+      - INNGEST_DEV=1
+      - INNGEST_EVENT_KEY=dev-local-key
+      - LLM_BASE_URL=${LLM_BASE_URL}
+      - LLM_API_KEY=${LLM_API_KEY}
+      - LLM_MODEL=${LLM_MODEL}
+    env_file:
+      - /opt/story-machine/secrets.env   # runtime-only; never baked into the image
+    labels:
+      - traefik.enable=true
+      - traefik.http.routers.storymachine.rule=Host(`bedtime.lillylegend.com`)
+      - traefik.http.routers.storymachine.entrypoints=websecure
+      - traefik.http.routers.storymachine.tls.certresolver=le
+      - traefik.http.services.storymachine.loadbalancer.server.port=3000
+    networks: [traefik]
+
+  inngest:
+    image: inngest/inngest:latest
+    restart: unless-stopped
+    command: ["dev", "-u", "http://app:3000/api/inngest"]
+    ports: ["127.0.0.1:8288:8288"]
+    networks: [traefik]
+
+networks:
+  traefik:
+    external: true
